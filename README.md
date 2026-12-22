@@ -55,6 +55,8 @@ Daily-history backfilling and the prediction model remain later work.
 | `scripts/check_api.py` | Checks the running local API without displaying credentials. |
 | `scripts/check_git.py` | Checks staged/tracked files for excluded paths and several common credential patterns. |
 | `scripts/freeze_environment.py` | Records exact installed versions for the current OS and Python version. |
+| `ml/evaluate.py` | Compares an XGBoost prototype with simple baselines on stored daily bars; see [Model evaluation](docs/model-evaluation.md). |
+| `ml/requirements.txt` | Optional model dependencies; the collector and API do not need them. |
 | `tests/` | Isolated collector, API, and Git-check tests. No Yahoo requests or MySQL access. |
 | `.github/workflows/checks.yml` | Runs checks with Python 3.12 on standard Windows and Linux runners. |
 | `docs/` | Setup, scope, integration, and scheduling notes. |

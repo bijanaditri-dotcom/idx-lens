@@ -56,6 +56,8 @@ berikutnya.
 | `scripts/check_api.py` | Mengecek API lokal yang sedang berjalan tanpa menampilkan kredensial. |
 | `scripts/check_git.py` | Mengecek file yang di-stage atau dilacak dari path terlarang dan beberapa pola kredensial umum. |
 | `scripts/freeze_environment.py` | Mencatat versi paket yang terinstal untuk OS dan versi Python saat ini. |
+| `ml/evaluate.py` | Membandingkan prototipe XGBoost dengan baseline sederhana pada bar harian yang tersimpan; lihat [Model evaluation](docs/model-evaluation.md). |
+| `ml/requirements.txt` | Dependensi model yang opsional; collector dan API tidak membutuhkannya. |
 | `tests/` | Tes collector, API, dan Git-check yang terisolasi. Tidak memanggil Yahoo dan tidak mengakses MySQL. |
 | `.github/workflows/checks.yml` | Menjalankan pengecekan dengan Python 3.12 di runner Windows dan Linux. |
 | `docs/` | Catatan setup, cakupan, integrasi, dan penjadwalan. |
