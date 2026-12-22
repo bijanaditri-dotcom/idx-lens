@@ -80,8 +80,8 @@ daily research snapshot, choose its age policy explicitly, for example:
 Run that Python command from the repository root. Changing the threshold does
 not improve source latency or prove that the observation is current.
 
-No daily chart is manufactured from minute bars. Until Stage 4 supplies daily
-history, some charts/indicators will be empty. The quote exporter does not
+No daily chart is manufactured from minute bars. Until daily history is imported
+(`sync_yahoo.py --history-from`, see the README), some charts/indicators will be empty. The quote exporter does not
 collect fundamentals, verified foreign trading, or news. Those fields remain
 unavailable and all recommendations from this adapter remain **INCOMPLETE**.
 IHSG is unavailable until an index quote is actually collected. Its values

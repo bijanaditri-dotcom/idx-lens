@@ -35,7 +35,7 @@ To run the visual interface and publish a free public preview, follow
 reuses the existing UI. To supply observed prices through your private API,
 follow [API to public dashboard](docs/api-to-public-dashboard.md). Production
 builds require a validated local API export; demo mode is an explicit option.
-Daily-history backfilling and the prediction model remain later work.
+The prediction model remains later work.
 
 ## Files
 
@@ -113,6 +113,19 @@ Run the collector once when you want to fetch data:
 ```
 
 For a single-symbol check, append `--ticker BBCA.JK`.
+
+Import several years of daily bars for the active symbols:
+
+```powershell
+.\.venv\Scripts\python.exe .\collector\sync_yahoo.py --history-from 2021-01-01
+```
+
+This writes `1d` bars only and leaves the latest quotes unchanged. Rerun the
+same command to update: each run reads the whole stored range again, because
+splits and dividends change Yahoo's older prices. Today's bar is added after
+17:00 WIB. The log counts incomplete rows and stored rows that Yahoo no longer
+returned, and lists dates that other symbols in the same run traded but this
+one did not. No missing value is filled in.
 
 Start the API in a terminal that stays open:
 

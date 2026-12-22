@@ -35,8 +35,7 @@ Untuk menjalankan tampilan visual dan menerbitkan preview publik gratis, ikuti
 UI yang sama. Untuk mengisi harga observasi dari API privat, ikuti
 [API to public dashboard](docs/api-to-public-dashboard.md). Build production
 butuh ekspor API lokal yang sudah divalidasi; mode demo harus dipilih secara
-eksplisit. Pengisian riwayat harian dan model prediksi masih pekerjaan
-berikutnya.
+eksplisit. Model prediksi masih pekerjaan berikutnya.
 
 ## Isi repository
 
@@ -116,6 +115,20 @@ Jalankan collector sekali setiap kali ingin mengambil data:
 ```
 
 Untuk mengecek satu simbol saja, tambahkan `--ticker BBCA.JK`.
+
+Impor bar harian beberapa tahun untuk simbol yang aktif:
+
+```powershell
+.\.venv\Scripts\python.exe .\collector\sync_yahoo.py --history-from 2021-01-01
+```
+
+Perintah ini hanya menulis bar `1d` dan tidak mengubah kuotasi terbaru. Untuk
+memperbarui, jalankan perintah yang sama lagi: setiap kali jalan, seluruh
+rentang yang tersimpan dibaca ulang, karena stock split dan dividen mengubah
+harga lama di Yahoo. Bar hari ini baru masuk setelah pukul 17.00 WIB. Log
+menghitung baris yang tidak lengkap dan baris tersimpan yang tidak lagi
+dikirim Yahoo, serta mencantumkan tanggal saat simbol lain dalam proses yang
+sama diperdagangkan tetapi simbol ini tidak. Nilai yang hilang tidak diisi.
 
 Jalankan API di terminal yang dibiarkan terbuka:
 

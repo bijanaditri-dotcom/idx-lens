@@ -7,6 +7,7 @@ Only quotes/bars are collected here; fundamentals/news/foreign flow are separate
 
 Run: python sync_yahoo.py --ticker BBCA.JK   # one-symbol check
      python sync_yahoo.py                  # active database catalogue
+     python sync_yahoo.py --history-from 2021-01-01   # daily bars only
 Requires: mysql-connector-python and python-dotenv (already in requirements).
 """
 from __future__ import annotations
@@ -17,8 +18,8 @@ import logging
 import os
 import re
 import time
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from http.client import IncompleteRead
 from pathlib import Path
@@ -34,6 +35,9 @@ MAX_BODY = 8 * 1024 * 1024
 LOCK_NAME = 'idx_lens_yahoo_sync'
 INTERVALS = {'1m', '2m', '5m', '15m', '30m', '60m', '90m', '1h', '1d', '1wk', '1mo'}
 PERIODS = {'1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max'}
+# Today's daily bar is final only after closing trades and source delay.
+# A fixed cutoff until an exchange calendar is available.
+DAILY_FINAL_HOUR = 17
 INTRADAY = {'1m', '2m', '5m', '15m', '30m', '60m', '90m', '1h'}
 
 
@@ -83,6 +87,12 @@ def source_time(value: Any) -> datetime | None:
 
 def session_date(stamp: datetime):
     return stamp.replace(tzinfo=timezone.utc).astimezone(JAKARTA).date()
+
+
+def session_stamp(day: date) -> datetime:
+    # One key per trading date: 09:00 WIB (02:00 UTC). Yahoo can stamp the latest
+    # daily bar with its last trade time, which would otherwise add a second row.
+    return datetime(day.year, day.month, day.day, 2)
 
 
 def symbol(value: str) -> str:
@@ -152,6 +162,9 @@ def parse_chart(payload: dict, ticker: str, interval: str, period: str,
     meta = result.get('meta') or {}
     if str(meta.get('symbol', '')).upper() != ticker:
         raise DataError('Yahoo returned a different or missing ticker')
+    granularity = meta.get('dataGranularity')
+    if interval == '1d' and granularity not in (None, '1d'):
+        raise DataError('Yahoo returned ' + str(granularity) + ' bars instead of daily bars')
     timestamps = result.get('timestamp') or []
     indicators = result.get('indicators') or {}
     quote_arrays = indicators.get('quote') or []
@@ -217,15 +230,20 @@ def parse_chart(payload: dict, ticker: str, interval: str, period: str,
                     daily_low, daily_volume, currency, observed, fetched, bars)
 
 
-def fetch_chart(ticker: str, interval: str, period: str, *, opener=None, sleeper=None) -> Snapshot:
+def fetch_chart(ticker: str, interval: str, period: str, *, start: date | None = None,
+                opener=None, sleeper=None) -> Snapshot:
     ticker = symbol(ticker)
-    if interval not in INTERVALS or period not in PERIODS:
+    if interval not in INTERVALS or (start is None and period not in PERIODS):
         raise ValueError('Unsupported Yahoo interval or period')
     opener, sleeper = opener or urlopen, sleeper or time.sleep
     timeout = max(5, min(float(os.getenv('YAHOO_HTTP_TIMEOUT', '20')), 60))
     attempts = max(1, min(int(os.getenv('YAHOO_RETRIES', '3')), 5))
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + quote(ticker, safe='')
-    url += '?' + urlencode({'interval': interval, 'range': period})
+    window = {'range': period}
+    if start is not None:
+        window = {'period1': int(datetime(start.year, start.month, start.day, tzinfo=JAKARTA).timestamp()),
+                  'period2': int(time.time())}
+    url += '?' + urlencode({'interval': interval, **window})
     request = Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
     for attempt in range(attempts):
         try:
@@ -254,6 +272,36 @@ def fetch_chart(ticker: str, interval: str, period: str, *, opener=None, sleeper
     raise DataError('Yahoo fetch failed after ' + str(attempts) + ' attempts: ' + problem)
 
 
+def daily_history(snapshot: Snapshot) -> tuple[Bar, ...]:
+    """One finished bar per trading date; an unfinished session is left out."""
+    now = snapshot.fetched.replace(tzinfo=timezone.utc).astimezone(JAKARTA)
+    last = now.date() if now.hour >= DAILY_FINAL_HOUR else now.date() - timedelta(days=1)
+    sessions = {}
+    for bar in snapshot.bars:
+        day = session_date(bar.stamp)
+        if day.weekday() >= 5:
+            raise DataError('Daily bar dated on a weekend: ' + day.isoformat())
+        if day <= last:
+            sessions[day] = replace(bar, stamp=session_stamp(day))
+    if not sessions:
+        raise DataError('Yahoo returned no finished daily sessions')
+    return tuple(sessions[day] for day in sorted(sessions))
+
+
+def incomplete(bar: Bar) -> bool:
+    if None in (bar.open, bar.high, bar.low, bar.adjusted, bar.volume):
+        return True
+    return bar.low > min(bar.open, bar.close) or bar.high < max(bar.open, bar.close)
+
+
+def missing_sessions(histories: dict[str, set[date]]) -> dict[str, list[date]]:
+    """Dates traded by another symbol in this run since each symbol's first bar."""
+    calendar = set().union(*histories.values())
+    gaps = {ticker: sorted(day for day in calendar - days if day > min(days))
+            for ticker, days in histories.items()}
+    return {ticker: days for ticker, days in gaps.items() if days}
+
+
 # MySQL >= 8.0.19 row aliases; the user's MySQL 8.0.46 supports these.
 # Keep market_time LAST: other assignments compare the existing observation first.
 _guard = '''(latest_quotes.market_time IS NULL OR
@@ -280,25 +328,54 @@ BAR_SQL = '''INSERT INTO price_bars
 ) + ',ingested_at=GREATEST(price_bars.ingested_at,incoming.ingested_at)'
 
 
-def store_snapshot(cur, snapshot: Snapshot, interval: str) -> tuple[int, str]:
-    s = snapshot
+def store_ticker(cur, s: Snapshot):
     cur.execute('''INSERT INTO tickers(ticker,company_name) VALUES(%s,%s) AS incoming
       ON DUPLICATE KEY UPDATE ticker=incoming.ticker''', (s.ticker, s.company))
+
+
+def store_bars(cur, s: Snapshot, interval: str) -> int:
+    records = [(s.ticker, interval, session_stamp(session_date(b.stamp)) if interval == '1d' else b.stamp,
+                b.open, b.high, b.low, b.close, b.adjusted, b.volume, SOURCE, s.fetched) for b in s.bars]
+    cur.executemany(BAR_SQL, records)
+    return len(records)
+
+
+def store_snapshot(cur, snapshot: Snapshot, interval: str) -> tuple[int, str]:
+    s = snapshot
+    store_ticker(cur, s)
     cur.execute(QUOTE_SQL, (s.ticker, s.price, s.previous_close, s.open, s.high, s.low,
                           s.volume, s.currency, s.observed, s.fetched, SOURCE, 'ok'))
-    records = [(s.ticker, interval, b.stamp, b.open, b.high, b.low, b.close,
-                b.adjusted, b.volume, SOURCE, s.fetched) for b in s.bars]
-    cur.executemany(BAR_SQL, records)
+    count = store_bars(cur, s, interval)
     cur.execute('SELECT price,market_time,fetched_at FROM latest_quotes WHERE ticker=%s', (s.ticker,))
     stored = cur.fetchone()
     if not stored:
         raise RuntimeError('Quote readback failed')
-    return len(records), f'stored_price={stored[0]}, source_time_utc={stored[1]}, fetched_at_utc={stored[2]}'
+    return count, f'stored_price={stored[0]}, source_time_utc={stored[1]}, fetched_at_utc={stored[2]}'
 
 
 def sync_symbol(cur, ticker: str, now: datetime, interval: str, period: str):
     # now is retained for compatibility; fetched_at is captured AFTER the response.
     return store_snapshot(cur, fetch_chart(ticker, interval, period), interval)
+
+
+def sync_history(cur, ticker: str, start: date) -> tuple[int, str, set[date]]:
+    """Import daily bars only; latest_quotes is left to the normal run."""
+    # Splits and dividends change Yahoo's older prices, so every import re-reads
+    # everything stored. A later start date must not leave rows on the old basis.
+    cur.execute("SELECT MIN(bar_time) FROM price_bars WHERE ticker=%s AND interval_code='1d'", (ticker,))
+    oldest = cur.fetchone()[0]
+    if oldest is not None:
+        start = min(start, session_date(oldest))
+    snapshot = fetch_chart(ticker, '1d', '', start=start)
+    bars = daily_history(snapshot)
+    store_ticker(cur, snapshot)
+    count = store_bars(cur, replace(snapshot, bars=bars), '1d')
+    cur.execute('''SELECT COUNT(*) FROM price_bars
+      WHERE ticker=%s AND interval_code='1d' AND ingested_at<%s''', (ticker, snapshot.fetched))
+    not_refreshed = cur.fetchone()[0]
+    days = {session_date(bar.stamp) for bar in bars}
+    return count, (f'daily {min(days)}..{max(days)}, incomplete_rows={sum(map(incomplete, bars))}, '
+                   f'rows_not_refreshed={not_refreshed}'), days
 
 
 def load_tickers(cur) -> list[str]:
@@ -309,22 +386,30 @@ def load_tickers(cur) -> list[str]:
     return list(dict.fromkeys(symbol(value) for value in configured))
 
 
-def log_job(cur, ticker, status, count, message, started, finished):
+def log_job(cur, ticker, status, count, message, started, finished, job='yahoo_sync'):
     cur.execute('''INSERT INTO sync_logs
       (job_name,ticker,status,records_written,message,started_at,finished_at)
-      VALUES('yahoo_sync',%s,%s,%s,%s,%s,%s)''',
-      (ticker, status, count, str(message)[:1000], started, finished))
+      VALUES(%s,%s,%s,%s,%s,%s,%s)''',
+      (job, ticker, status, count, str(message)[:1000], started, finished))
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ticker', action='append', help='Test one ticker, e.g. BBCA.JK; repeatable')
+    parser.add_argument('--history-from', type=date.fromisoformat, metavar='YYYY-MM-DD',
+                        help='Import finished daily bars since this date instead of recent quotes')
     args = parser.parse_args(argv)
+    start = args.history_from
+    if start and start >= datetime.now(JAKARTA).date():
+        parser.error('--history-from must be a past date')
     load_environment()
     logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO'),
                         format='%(asctime)s %(levelname)s %(message)s')
     interval, period = os.getenv('YAHOO_INTERVAL', '1m'), os.getenv('YAHOO_PERIOD', '1d')
-    if interval not in INTERVALS or period not in PERIODS:
+    job, histories = 'yahoo_sync', {}
+    if start:
+        job, interval, period = 'yahoo_history', '1d', f'since {start}'
+    elif interval not in INTERVALS or period not in PERIODS:
         LOG.error('Unsupported YAHOO_INTERVAL or YAHOO_PERIOD')
         return 2
     try:
@@ -352,16 +437,21 @@ def main(argv=None) -> int:
             started = utcnow_naive()
             stop = False
             try:
-                count, message = sync_symbol(cur, ticker, started, interval, period)
-                log_job(cur, ticker, 'ok', count, message, started, utcnow_naive())
+                if start:
+                    count, message, days = sync_history(cur, ticker, start)
+                else:
+                    count, message = sync_symbol(cur, ticker, started, interval, period)
+                log_job(cur, ticker, 'ok', count, message, started, utcnow_naive(), job)
                 conn.commit()
+                if start:
+                    histories[ticker] = days
                 ok += 1
                 LOG.info('%s OK: %s (%d bars)', ticker, message, count)
             except Exception as exc:
                 conn.rollback()
                 failed += 1
                 try:
-                    log_job(cur, ticker, 'error', 0, exc, started, utcnow_naive())
+                    log_job(cur, ticker, 'error', 0, exc, started, utcnow_naive(), job)
                     conn.commit()
                 except Exception:
                     conn.rollback()
@@ -373,6 +463,10 @@ def main(argv=None) -> int:
                 break
             if index + 1 < len(tickers):
                 time.sleep(pause)
+        if histories:
+            for ticker, days in missing_sessions(histories).items():
+                LOG.warning('%s has no bar on %d dates traded by other symbols in this run: %s%s', ticker,
+                            len(days), ', '.join(map(str, days[:10])), ' ...' if len(days) > 10 else '')
         LOG.info('Sync completed: succeeded=%d failed=%d skipped=%d', ok, failed, len(tickers) - completed)
         return 0 if failed == 0 else 1
     finally:
