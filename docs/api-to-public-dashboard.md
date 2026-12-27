@@ -63,8 +63,8 @@ npx.cmd --yes pnpm@11.25.0 run build:pages
 npx.cmd --yes pnpm@11.25.0 run preview:pages
 ```
 
-Open `http://127.0.0.1:4173/idx-lens/`. The interface should show **Published
-snapshot**, the API's observed prices, and their source date. If you are
+Open `http://127.0.0.1:4173/idx-lens/`. The page should show the API's
+observed prices and the date of their close. If you are
 already in `web/`, omit `Set-Location .\web`.
 
 The quote's observation time and collection time are retained separately.

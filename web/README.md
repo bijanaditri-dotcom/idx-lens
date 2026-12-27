@@ -1,5 +1,7 @@
 # IDX Lens
 
+The public GitHub Pages site is a separate, smaller page in `pages/`; see [Run and publish the dashboard](../docs/public-dashboard.md). The rest of this file describes the server-based application.
+
 A responsive Indonesian equity research dashboard in dark glassmorphism. Built with React 19, TypeScript, Next.js App Router, Tailwind CSS 4, Lucide React, Framer Motion and Recharts, with an optional official TradingView widget.
 
 ## Start

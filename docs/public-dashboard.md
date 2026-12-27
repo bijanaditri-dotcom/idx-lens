@@ -1,7 +1,7 @@
 # Run the repository and publish the dashboard
 
 The GitHub repository is public. Website hosting is separate. This change adds
-a static build of the existing visual interface and a GitHub Pages workflow.
+a static page and a GitHub Pages workflow.
 The original preview used a clearly labelled demonstration. With the API
 export follow-up installed, use [API to public dashboard](api-to-public-dashboard.md)
 first: normal builds require `web/data/api-market.json` exported on your PC.
@@ -78,18 +78,27 @@ configure paid hosting, paid APIs, or a custom domain.
 ## What is published
 
 Only `web/dist-pages/` is uploaded by the publishing workflow. It contains
-HTML, JavaScript, CSS, the favicon, and `data/market.json`. Credentials and
+HTML, JavaScript, CSS, a font, the favicon, `data/market.json` and `data/signals.json`. Credentials and
 local runtime files are not copied into this directory. Server API routes,
 the Python collector, and the MySQL database are not served by GitHub Pages.
 
-The static build reuses the current dashboard, chart, screener, stock detail,
-methodology, CSV export, and browser-local watchlist components. Browser
-refresh requests read the published JSON snapshot. Research POST calls and
-server-only stock-detail fetches are disabled in this static mode.
+The public page lives in `web/pages/` and is separate from the server-based
+application. It shows what the export can support: prices, the split of each
+move into a market part and the stock's own part, a five-session price range, a
+control chart of unusual moves, and the trend. Panels for foreign flow,
+sentiment and fundamentals stay in the server-based application, because the
+export has no data for them. The page is in Indonesian and English, with light
+and dark themes. Add `#BBCA` to the address to open one stock.
+
+The split, range, control chart and trend come from `web/data/signals.json`,
+written by `ml/signals.py`. Without that file the page shows prices only.
+`dev:pages` prefers `web/data/signals.local.json`, which also holds buy/sell
+states. `build:pages`, and so the public site, never reads the local file.
+States older than seven days are replaced by "wait".
 
 The real-data adapter preserves source/fetch timestamps and missing fields.
-Observed prices are not guaranteed real time, and no prediction model is
-implemented. The local MySQL API token stays out of browser code and public
+Observed prices are not guaranteed real time, and the direction of prices is
+not predicted. The local MySQL API token stays out of browser code and public
 snapshots. See the connected-data guide for export and publishing commands.
 
 ## Build and checks

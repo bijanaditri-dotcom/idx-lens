@@ -48,3 +48,6 @@ yarn-error.log*
 
 # The sample contains no credentials.
 !.env.example
+
+# Local output of ml/signals.py with buy/sell states
+/data/signals.local.json
