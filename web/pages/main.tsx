@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { Dashboard } from '../components/dashboard/dashboard';
 import '../app/globals.css';
 
-const root = document.getElementById('root');
+const root = document.getElementById('root'), base = import.meta.env.BASE_URL;
 if (!root) throw new Error('Dashboard root is missing');
-createRoot(root).render(
-  <Dashboard initialData={null} staticDataUrl={`${import.meta.env.BASE_URL}data/market.json`} />,
-);
+createRoot(root).render(<Dashboard initialData={null} staticDataUrl={`${base}data/market.json`} signalsUrl={`${base}data/signals.json`} />);

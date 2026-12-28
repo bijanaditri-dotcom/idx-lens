@@ -78,7 +78,8 @@ configure paid hosting, paid APIs, or a custom domain.
 ## What is published
 
 Only `web/dist-pages/` is uploaded by the publishing workflow. It contains
-HTML, JavaScript, CSS, the favicon, and `data/market.json`. Credentials and
+HTML, JavaScript, CSS, a font, the favicon, `data/market.json` and
+`data/signals.json`. Credentials and
 local runtime files are not copied into this directory. Server API routes,
 the Python collector, and the MySQL database are not served by GitHub Pages.
 
@@ -87,9 +88,19 @@ methodology, CSV export, and browser-local watchlist components. Browser
 refresh requests read the published JSON snapshot. Research POST calls and
 server-only stock-detail fetches are disabled in this static mode.
 
+The market split, price ranges, unusual moves and trend come from
+`web/data/signals.json`, written by `ml/signals.py`. Without that file those
+pages explain what is needed, and the rest of the dashboard works. `dev:pages`
+prefers `web/data/signals.local.json`, which also holds buy/sell states.
+`build:pages` never reads the local file and removes buy/sell states from the
+public one, whatever it holds.
+
+The dashboard is in Indonesian and English, with dark and light themes. The
+address holds the open page or stock: `#screener`, `#signals`, `#BBCA`.
+
 The real-data adapter preserves source/fetch timestamps and missing fields.
-Observed prices are not guaranteed real time, and no prediction model is
-implemented. The local MySQL API token stays out of browser code and public
+Observed prices are not guaranteed real time, and the direction of prices is
+not predicted. The local MySQL API token stays out of browser code and public
 snapshots. See the connected-data guide for export and publishing commands.
 
 ## Build and checks

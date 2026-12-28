@@ -1,13 +1,30 @@
 'use client';
-import { ArrowUpRight,Check,Clock3,Database,RefreshCw } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import type { MarketData } from '@/lib/types';
-import { compact,timeWib } from '@/lib/format';
-import { Score,Signal } from './ui';
-export function UniverseStatus({data,scan}:{data:MarketData;scan:{running:boolean;remaining:number;error:string|null}}){
-  const u=data.universe;if(!u)return null;const remaining=scan.running?scan.remaining:u.due,progress=Math.max(0,Math.min(100,(u.total-remaining)/u.total*100));
-  return <section className="glass universe-status" aria-label="Exchange-wide coverage"><div className="universe-intro"><span className="universe-icon"><Database size={21}/></span><div><h2>Exchange-wide research</h2><p>KSEI share register · public market observations · open publications</p></div><span className={`scan-pill ${scan.running?'active':''}`}>{scan.running?<RefreshCw size={12} className="spin"/>:<Check size={12}/>} {scan.running?'Scanning automatically':remaining?'Scan queued':'Daily pass complete'}</span></div><div className="universe-metrics"><div><strong>{u.total.toLocaleString()}</strong><span>registered share codes</span></div><div><strong>{u.scanned.toLocaleString()}</strong><span>with price observations</span></div><div><strong>{u.failed.toLocaleString()}</strong><span>unavailable on last attempt</span></div><div><strong>{Math.max(0,u.total-remaining).toLocaleString()}<small> / {u.total.toLocaleString()}</small></strong><span>daily pass processed</span></div></div><div className="scan-track" role="progressbar" aria-label="Daily research scan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><span style={{width:`${progress}%`}}/></div><div className="universe-foot"><span>{scan.error??'Results are saved on the server. Missing prices and ratios stay unavailable.'}</span><a href={u.registryUrl} target="_blank" rel="noopener noreferrer">Registry source <ArrowUpRight size={11}/></a></div><p className="registry-note">KSEI registration does not verify current IDX listing, suspension status or IHSG membership. Special share codes are excluded. Quotes keep their own timestamps.</p></section>;
+import { useWords } from './lang';
+import { Score, ScoreLabel } from './ui';
+
+export type Scan = { running: boolean; remaining: number; error: 'paused' | 'retry' | null };
+export function UniverseStatus({ data, scan }: { data: MarketData; scan: Scan }) {
+  const { t, f } = useWords(), u = data.universe;
+  if (!u) return null;
+  const remaining = scan.running ? scan.remaining : u.due, done = Math.max(0, u.total - remaining), progress = Math.max(0, Math.min(100, done / u.total * 100));
+  return <section className="panel" aria-labelledby="universe-title">
+    <div className="panel-head"><div><h2 id="universe-title">{t.universe.title}</h2><p className="soft">{t.universe.text}</p></div><p className="soft" role="status">{scan.running ? t.universe.scanning : remaining ? t.universe.queued : t.universe.done}</p></div>
+    <dl className="facts">{([[u.total, t.universe.registered], [u.scanned, t.universe.priced], [u.failed, t.universe.failed], [done, t.universe.processed]] as const).map(([n, label]) => <div key={label}><dt>{label}</dt><dd>{f.price(n)}</dd></div>)}</dl>
+    <div className="meter wide" role="progressbar" aria-label={t.universe.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><i style={{ width: `${progress}%` }} /></div>
+    <p className="soft">{scan.error ? t.universe[scan.error] : t.universe.foot} {t.universe.note} <a href={u.registryUrl} target="_blank" rel="noopener noreferrer">{t.universe.registry}<ExternalLink size={13} aria-hidden="true" /></a></p>
+  </section>;
 }
-export function DailyResearch({data,onSelect}:{data:MarketData;onSelect:(symbol:string)=>void}){
-  const daily=data.daily;if(!daily)return null;
-  return <section className="glass daily-research" aria-label="Daily research shortlist"><div className="panel-heading"><div><div className="eyebrow">DAILY RESEARCH · {daily.date}</div><h2>A shortlist with the evidence attached.</h2><p>Across {daily.priced.toLocaleString()} observed equities · {daily.buys} pass the strict BUY gates</p></div><span className="neutral-pill"><Clock3 size={11}/>{timeWib(daily.asOf)} WIB</span></div><div className="daily-candidates">{daily.candidates.length?daily.candidates.map((s,i)=><button key={s.symbol} className="daily-candidate" onClick={()=>onSelect(s.symbol)}><span className="candidate-rank">{String(i+1).padStart(2,'0')}</span><div className="candidate-main"><strong>{s.symbol}<ArrowUpRight size={13}/></strong><small>{s.name}</small><span>{s.signal==='BUY'?<Signal value="BUY"/>:<span className="candidate-label">Research candidate</span>}</span></div><Score value={s.score} coverage={s.coverage}/><div className="candidate-evidence"><span>{Math.round(s.coverage*100)}% evidence · {compact(s.averageTurnover20d)} IDR/day</span><p>{s.reasons[0]}</p>{s.signal==='INCOMPLETE'&&<small>Some evidence is missing; this is not a BUY signal.</small>}</div></button>):<div className="empty-compact">No candidate currently passes the shortlist filters. The scan continues automatically; an empty list is a valid result.</div>}</div><p className="daily-method">{daily.method}</p></section>;
+export function DailyResearch({ data, onSelect }: { data: MarketData; onSelect: (symbol: string) => void }) {
+  const { t, f, tr } = useWords(), daily = data.daily;
+  if (!daily) return null;
+  return <section className="panel" aria-labelledby="daily-title">
+    <div className="panel-head"><div><h2 id="daily-title">{t.universe.shortlist}</h2><p className="soft">{t.universe.shortlistText(f.price(daily.priced), daily.buys)}</p></div><p className="soft">{f.stamp(daily.asOf)}</p></div>
+    {daily.candidates.length ? <ul className="candidates">{daily.candidates.map(s => <li key={s.symbol}><button type="button" onClick={() => onSelect(s.symbol)}>
+      <span className="who"><strong>{s.symbol}</strong><small>{s.name}</small></span><Score value={s.score} coverage={s.coverage} /><ScoreLabel value={s.signal} />
+      <span className="reason"><span>{tr(s.reasons[0] ?? '')}</span><small>{t.universe.evidence(f.whole(s.coverage), f.money(s.averageTurnover20d))}{s.signal === 'INCOMPLETE' && `. ${t.universe.partial}`}</small></span>
+    </button></li>)}</ul> : <p className="soft pad">{t.universe.empty}</p>}
+    <p className="soft" lang="en">{daily.method}</p>
+  </section>;
 }

@@ -8,21 +8,32 @@ IDX Lens is a TypeScript React dashboard with Next.js App Router routes. The sam
 app/
   layout.tsx                 Metadata and global layout
   page.tsx                   Dynamic server-rendered first snapshot
-  globals.css                Tailwind 4, glass surfaces, responsive layouts
+  globals.css                Tailwind 4, design tokens, responsive layouts
   api/market/route.ts        Validated market endpoint; optional ?symbol=BBCA
   api/health/route.ts        Minimal non-sensitive health check
 components/dashboard/
-  dashboard.tsx              Navigation, filters, ranking, watchlist and export
-  stock-detail.tsx           All four analysis layers in a native dialog
-  charts.tsx                 Recharts visuals and isolated TradingView widget
+  dashboard.tsx              State, pages, address (#screener, #BBCA) and overview
+  shell.tsx                  Sidebar, top bar and mobile navigation
+  search.tsx                 Combobox for the global search and the watchlist
+  controls.tsx               Segmented control, switch, menu, help, action button
+  market-chart.tsx           Chart panel: instrument, range, indicators, enlarge
+  charts.tsx                 SVG charts and isolated TradingView widget
+  screener.tsx               Filters, columns, sorting, pagination and export
+  watchlist.tsx              Watchlist panel
+  signals-view.tsx           Market split, ranges, unusual moves, track record
+  evidence.tsx               Foreign flow and news
+  info.tsx                   Data sources, methodology and preferences
+  stock-detail.tsx           One stock in a native dialog
   dialog.tsx                 Native focus trap, Escape, focus restoration
-  ui.tsx                     Shared score, signal and ticker components
+  ui.tsx                     Shared score and provenance components
 hooks/use-market.ts          Polling, aborts, reconnect, validation and backoff
 lib/
   types.ts                   Domain contracts
   wire-schema.ts             Runtime validation of server response in browser
   demo.ts                    Deterministic, fixed-date illustrative fixture
-  format.ts                  IDR amounts, scores, WIB timestamps
+  dashboard.ts               Rows, breadth, chart ranges, sorting, CSV
+  signals.ts                 Output of ml/signals.py and its public form
+  i18n.ts                    Indonesian and English text, number formats
   market-hours.ts            Regular-market sessions in Asia/Jakarta
   analysis/
     indicators.ts            Wilder RSI, EMA, MACD, CMF, support/resistance

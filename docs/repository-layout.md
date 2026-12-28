@@ -11,8 +11,8 @@ Python commands at the repository root and frontend commands inside `web/`.
 | `scripts/` | Backend/API/Git checks and environment-version recording. |
 | `tests/` | Isolated Python backend tests. |
 | `web/` | React/TypeScript visual application and its existing server routes. |
-| `web/components/dashboard/` | Dashboard, charts, dialogs, research overview, and stock detail. |
-| `web/app/globals.css` | Main visual styling. |
+| `web/components/dashboard/` | Dashboard pages, navigation, shared controls, charts, screener, and stock detail. |
+| `web/app/globals.css` | Design tokens and all dashboard styling. |
 | `web/lib/server/` | Existing frontend server-side providers and research storage logic. |
 | `web/tests/` | Frontend/server TypeScript tests. |
 | `docs/` | Shared project scope, roadmap, and integration documentation. |

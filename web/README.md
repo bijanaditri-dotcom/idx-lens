@@ -1,6 +1,6 @@
 # IDX Lens
 
-A responsive Indonesian equity research dashboard in dark glassmorphism. Built with React 19, TypeScript, Next.js App Router, Tailwind CSS 4, Lucide React, Framer Motion and Recharts, with an optional official TradingView widget.
+A responsive Indonesian equity research dashboard in Indonesian and English, with dark and light themes. Built with React 19, TypeScript, Next.js App Router, Tailwind CSS 4 and Lucide React, with its own SVG charts and an optional official TradingView widget. The same dashboard serves the server application and the public GitHub Pages build.
 
 ## Start
 
@@ -16,14 +16,21 @@ Open http://localhost:3000. Requires Node.js ≥22.13. The default is a determin
 
 ## Included
 
-- IHSG price/volume chart, EMA overlay, range controls and TradingView mode.
-- Searchable, sortable, sector/score-filtered screener and gated buy list.
+- Price and volume chart for IHSG and each stock, with moving averages, a crosshair readable by keyboard, seven ranges and TradingView mode.
+- Global search (Ctrl K or Cmd K), and a screener with filters, sortable columns that you choose, and pagination.
+- Market split, unusual moves, price ranges and the trend rule's track record from `ml/signals.py`, when `data/signals.json` exists.
 - Browser-persistent watchlist, per-stock four-layer research and source details.
 - Fundamental health, RSI/MACD/MA crossovers, foreign flow/CMF and news sentiment.
 - CSV export with coverage, observation timestamps, provenance and formula escaping.
 - Server adapters for an authorized normalized data provider, optional Yahoo daily-history research, and optional permitted RSS/Atom headlines.
 - Timeouts, validation, 60-second polling, exponential reconnect, single-flight caching, stale snapshot retention and explicit whole-dataset demo fallback.
 - Accessible native dialogs, keyboard focus, mobile navigation and reduced-motion styles.
+
+## Source layout
+
+- `components/dashboard/`: `dashboard.tsx` holds state and pages, `shell.tsx` the navigation, `controls.tsx` the shared controls, `charts.tsx` every chart.
+- `lib/dashboard.ts`: calculations behind the pages (rows, breadth, ranges, sorting, CSV). `lib/signals.ts`: the signals file. `lib/i18n.ts`: all text and number formats.
+- `app/globals.css`: colour, spacing and motion tokens at the top, then one section per part.
 
 ## Research model
 

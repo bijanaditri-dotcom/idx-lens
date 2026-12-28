@@ -74,7 +74,8 @@ range in 93.5%.
 The public file leaves them out on purpose. [OJK Regulation (POJK) 6/2026](https://investasi.kontan.co.id/news/resmi-ojk-atur-influencer-investasi-keuangan-ini-syarat-sanksinya) covers
 people who give financial information to the public, and recommending capital
 market products can require an investment adviser licence. Check whether it
-applies to this site before running with `--publish-actions`. This note is not
+applies to this site before running with `--publish-actions`. The dashboard's
+public build removes these states even when the file holds them. This note is not
 legal advice, and the signals are not investment advice.
 
 ## Limits
